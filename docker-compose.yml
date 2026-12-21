@@ -1,0 +1,29 @@
+services:
+  app:
+    build: .
+    image: study-groups:1.0
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3010
+      DATABASE_PATH: /app/data/study-groups.db
+    ports:
+      - "127.0.0.1:3010:3010"
+    volumes:
+      - study-data:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3010/api/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [monitoring]
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      app:
+        condition: service_healthy
+volumes:
+  study-data:

@@ -1,0 +1,108 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: study-groups-config
+data:
+  HOST: "0.0.0.0"
+  PORT: "3010"
+  DATABASE_PATH: /app/data/study-groups.db
+  ALLOWED_ORIGINS: http://study.local
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: study-groups-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: study-groups
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: study-groups
+  template:
+    metadata:
+      labels:
+        app: study-groups
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      automountServiceAccountToken: false
+      containers:
+        - name: app
+          image: study-groups:1.0
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: study-groups-config
+          env:
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: study-groups-secret
+                  key: JWT_SECRET
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: "1"
+              memory: 384Mi
+          ports:
+            - name: http
+              containerPort: 3010
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+          volumeMounts:
+            - name: db
+              mountPath: /app/data
+      volumes:
+        - name: db
+          persistentVolumeClaim:
+            claimName: study-groups-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: study-groups
+spec:
+  selector:
+    app: study-groups
+  ports:
+    - port: 3010
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: study-groups
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: study.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: study-groups
+                port:
+                  number: 3010
