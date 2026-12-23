@@ -1,13 +1,13 @@
 import { DatabaseSync } from 'node:sqlite';
 
-export function openDatabase(path) {
+export function openDatabase(path: string) {
   const db = new DatabaseSync(path);
   db.exec(`
     PRAGMA foreign_keys = ON;
     PRAGMA journal_mode = WAL;
     PRAGMA busy_timeout = 5000;
   `);
-  if (db.prepare('PRAGMA user_version').get().user_version === 0) db.exec(`
+  if (db.prepare('PRAGMA user_version').get()?.user_version === 0) db.exec(`
     BEGIN;
     CREATE TABLE users (
       id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE,
@@ -48,20 +48,20 @@ export function openDatabase(path) {
     PRAGMA user_version = 1;
     COMMIT;
   `);
-  if (db.prepare('PRAGMA user_version').get().user_version === 1) db.exec(`
+  if (db.prepare('PRAGMA user_version').get()?.user_version === 1) db.exec(`
     BEGIN;
     ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin'));
     ALTER TABLE users ADD COLUMN blocked INTEGER NOT NULL DEFAULT 0 CHECK (blocked IN (0, 1));
     PRAGMA user_version = 2;
     COMMIT;
   `);
-  if (db.prepare('PRAGMA user_version').get().user_version === 2) db.exec(`
+  if (db.prepare('PRAGMA user_version').get()?.user_version === 2) db.exec(`
     BEGIN;
     ALTER TABLE users ADD COLUMN tokenVersion INTEGER NOT NULL DEFAULT 0;
     PRAGMA user_version = 3;
     COMMIT;
   `);
-  if (db.prepare('PRAGMA user_version').get().user_version === 3) db.exec(`
+  if (db.prepare('PRAGMA user_version').get()?.user_version === 3) db.exec(`
     BEGIN;
     ALTER TABLE users ADD COLUMN reminderMinutes INTEGER NOT NULL DEFAULT 30
       CHECK (reminderMinutes IN (0,15,30,60,1440));

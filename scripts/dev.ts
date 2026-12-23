@@ -1,12 +1,12 @@
 import { spawn } from 'node:child_process';
 
 const children = [
-  spawn(process.execPath, ['server/index.mjs'], { stdio: 'inherit' }),
+  spawn(process.execPath, ['server/index.ts'], { stdio: 'inherit' }),
   spawn(process.execPath, ['node_modules/vite/bin/vite.js'], { stdio: 'inherit' }),
 ];
 
 let stopping = false;
-function stop(code) {
+function stop(code: number) {
   if (stopping) return;
   stopping = true;
   for (const child of children) child.kill();

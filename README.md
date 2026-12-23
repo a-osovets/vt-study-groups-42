@@ -2,11 +2,11 @@
 
 [Репозиторий проекта](https://github.com/a-osovets/vt-study-groups-42) · [Проверки GitHub Actions](https://github.com/a-osovets/vt-study-groups-42/actions/workflows/ci.yml)
 
-Курсовой проект по веб-технологиям, вариант 42. React, Vite, React Router и TanStack Query на клиенте. Express, SQLite и JWT на сервере.
+Курсовой проект по веб-технологиям, вариант 42. Клиент и сервер написаны на TypeScript. React, Vite, React Router и TanStack Query на клиенте. Express, SQLite и JWT на сервере.
 
 ## Запуск
 
-Понадобится Node.js 24.
+Понадобится Node.js 24. Сервер, тесты и сценарии запуска выполняются непосредственно из файлов `.ts`. Клиентские компоненты `.tsx` собирает Vite. В `tsconfig.json` включён строгий режим. Общие типы ответов находятся в `server/models.ts` и используют схемы Zod из `server/schemas.ts`. При выполнении запросов сервер проверяет входные данные независимо от статической проверки типов.
 
 ```bash
 npm ci
@@ -20,6 +20,7 @@ npm run dev
 Схема SQLite обновляется автоматически при открытии базы. Сервер пишет события регистрации, входа, создания группы и блокировки пользователей в stdout в формате JSON. `ALLOWED_ORIGINS` задаёт разрешённые источники через запятую. По умолчанию разрешены `http://localhost:5180` и `http://127.0.0.1:5180`.
 
 ```bash
+npm run typecheck
 npm run lint
 npm test
 npm run build
@@ -72,7 +73,7 @@ npm start
 
 Для создания темы, встречи, материала или задачи передайте `groupId` в теле. Для списков доступны `groupId`, `q`, `limit` и `offset`. Ответ списка содержит `items` и `total`. У встреч есть фильтр `upcoming=true`. Поле `date` принимает дату и время ISO 8601 с часовым поясом, `due` — `YYYY-MM-DD` или пустую строку. `topicId` может быть `null`.
 
-API возвращает `401` без действительного токена, `404` для недоступной записи и `422` при ошибке валидации тела. Сообщение об ошибке находится в поле `message`. Схемы полей лежат в `server/schemas.mjs`.
+API возвращает `401` без действительного токена, `404` для недоступной записи и `422` при ошибке валидации тела. Сообщение об ошибке находится в поле `message`. Схемы полей лежат в `server/schemas.ts`.
 
 ## Docker Compose и мониторинг
 
@@ -80,7 +81,7 @@ API возвращает `401` без действительного токен�
 
 ```bash
 docker compose up --build -d --wait
-docker compose exec app node server/seed.mjs
+docker compose exec app node server/seed.ts
 ```
 
 Первая команда запускает сервер и собранный клиент на http://127.0.0.1:3010. SQLite открывается в томе study-data. Вторая команда нужна только для примеров и учётной записи администратора. Остановка с сохранением данных — `docker compose down`.
@@ -105,7 +106,7 @@ kind load docker-image study-groups:1.0 --name study
 kubectl config current-context
 sh k8s/deploy.sh
 kubectl get deployments,services,ingress,pvc
-kubectl exec deploy/study-groups -- node server/seed.mjs
+kubectl exec deploy/study-groups -- node server/seed.ts
 kubectl port-forward svc/study-groups 3010:3010
 ```
 
@@ -113,4 +114,4 @@ kubectl port-forward svc/study-groups 3010:3010
 
 ## Автоматические проверки
 
-Команды `npm run lint`, `npm test` и `npm run build` запускаются из корня проекта после `npm ci`. Тесты сервера используют отдельные базы. ESLint проверяет файлы сервера и клиента. Спецификация проверяется Swagger Parser. В GitHub Actions при push, pull request и ручном запуске дополнительно собирается Docker-образ, проверяются Compose, Prometheus и развёртывание в одноразовом кластере kind. Проверка Kubernetes использует Service и не требует внешнего DNS.
+Команды `npm run lint`, `npm test` и `npm run build` запускаются из корня проекта после `npm ci`. Команда `npm run typecheck` запускает TypeScript без генерации файлов. Сборка `npm run build` также выполняет эту проверку перед запуском Vite. Тесты сервера используют отдельные базы. ESLint проверяет файлы сервера и клиента. Спецификация проверяется Swagger Parser. В GitHub Actions при push, pull request и ручном запуске дополнительно собирается Docker-образ, проверяются Compose, Prometheus и развёртывание в одноразовом кластере kind. Проверка Kubernetes использует Service и не требует внешнего DNS.

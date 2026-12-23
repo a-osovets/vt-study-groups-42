@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import bcrypt from 'bcryptjs';
-import { openDatabase } from './db.mjs';
+import { openDatabase } from './db.ts';
 
 const filename = resolve(process.env.DATABASE_PATH || 'data/study-groups.db');
 mkdirSync(dirname(filename), { recursive: true });
@@ -20,11 +20,11 @@ try {
     console.log('Демоданные уже созданы. Для новой пары аккаунтов укажите отдельный DATABASE_PATH.');
   } else {
     const insert = db.prepare('INSERT INTO users (role, name, email, passwordHash) VALUES (?,?,?,?) RETURNING id');
-    const [, owner] = accounts.map(({ role, name, email, password }) => insert.get(role, name, email, bcrypt.hashSync(password, 10)));
+    const [, owner] = accounts.map(({ role, name, email, password }) => insert.get(role, name, email, bcrypt.hashSync(password, 10))!);
     const group = db.prepare('INSERT INTO groups (name, description, code) VALUES (?,?,?) RETURNING id')
-      .get('Подготовка по веб-технологиям', 'Демонстрационная группа с темами, встречей и задачей.', randomBytes(6).toString('hex'));
+      .get('Подготовка по веб-технологиям', 'Демонстрационная группа с темами, встречей и задачей.', randomBytes(6).toString('hex'))!;
     db.prepare("INSERT INTO memberships (groupId, userId, role) VALUES (?, ?, 'owner')").run(group.id, owner.id);
-    const topic = db.prepare('INSERT INTO topics (groupId, title) VALUES (?,?) RETURNING id').get(group.id, 'REST API');
+    const topic = db.prepare('INSERT INTO topics (groupId, title) VALUES (?,?) RETURNING id').get(group.id, 'REST API')!;
     const meeting = new Date(Date.now() + 2 * 86_400_000);
     meeting.setMinutes(0, 0, 0);
     db.prepare('INSERT INTO meetings (groupId, topicId, title, date, place, durationMin, description) VALUES (?,?,?,?,?,?,?)')

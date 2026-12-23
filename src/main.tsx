@@ -1,39 +1,46 @@
+import type { Session as AuthSession } from '../server/models.ts';
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { BrowserRouter, Link, Navigate, Outlet, Route, Routes } from 'react-router-dom';
-import { request } from './api.js';
-import { Groups, GroupLayout, GroupOverview } from './groups.jsx';
-import { ResourceList, MeetingDetail, MeetingEditor } from './resources.jsx';
-import { AdminPage, ProfilePage, useProfile, ReminderBanner } from './account.jsx';
+import { request, ApiError, type Api, type RequestOptions } from './api.ts';
+import { Groups, GroupLayout, GroupOverview } from './groups.tsx';
+import { ResourceList, MeetingDetail, MeetingEditor } from './resources.tsx';
+import { AdminPage, ProfilePage, useProfile, ReminderBanner } from './account.tsx';
 import './styles.css';
 
-const Session = createContext(null);
+interface SessionContext {
+  session: AuthSession | null;
+  update: (next: AuthSession | null) => void;
+  api: Api;
+}
+
+const Session = createContext<SessionContext | null>(null);
 const STORAGE_KEY = 'study-groups.session.v1';
 
-function storedSession() {
+function storedSession(): AuthSession | null {
   try {
-    const candidate = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    const candidate = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
     return typeof candidate?.token === 'string' && candidate.user?.name ? candidate : null;
   } catch {
     return null;
   }
 }
 
-function SessionProvider({ children }) {
+function SessionProvider({ children }: React.PropsWithChildren) {
   const [session, setSession] = useState(storedSession);
   const queries = useQueryClient();
-  const update = useCallback((next) => {
+  const update = useCallback((next: AuthSession | null) => {
     if (next) localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     else localStorage.removeItem(STORAGE_KEY);
     queries.clear();
     setSession(next);
   }, [queries]);
-  const api = useCallback(async (path, options) => {
+  const api = useCallback(async <T,>(path: string, options?: RequestOptions) => {
     try {
-      return await request(path, { ...options, token: session?.token });
+      return await request<T>(path, { ...options, token: session?.token });
     } catch (error) {
-      if (session && error.status === 401 && storedSession()?.token === session.token) update(null);
+      if (session && error instanceof ApiError && error.status === 401 && storedSession()?.token === session.token) update(null);
       throw error;
     }
   }, [session, update]);
@@ -42,7 +49,9 @@ function SessionProvider({ children }) {
 }
 
 export function useSession() {
-  return useContext(Session);
+  const value = useContext(Session);
+  if (!value) throw new Error('Требуется SessionProvider');
+  return value;
 }
 
 function AuthPage() {
@@ -51,15 +60,15 @@ function AuthPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   if (session) return <Navigate to="/groups" replace />;
-  async function submit(event) {
+  async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const body = Object.fromEntries(new FormData(event.currentTarget));
     setBusy(true);
     setError('');
     try {
-      update(await request('/auth/' + (signup ? 'register' : 'login'), { method: 'POST', body }));
+      update(await request<AuthSession>('/auth/' + (signup ? 'register' : 'login'), { method: 'POST', body }));
     } catch (reason) {
-      setError(reason.message);
+      setError(reason instanceof Error ? reason.message : 'Ошибка входа');
     } finally {
       setBusy(false);
     }
@@ -107,7 +116,7 @@ function NotFound() {
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
-createRoot(document.getElementById('root')).render(
+createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={client}><SessionProvider><BrowserRouter><Routes>
     <Route path="/login" element={<AuthPage />} />
     <Route element={<Protected />}>
@@ -117,7 +126,7 @@ createRoot(document.getElementById('root')).render(
       <Route path="/admin" element={<AdminPage />} />
       <Route path="/groups/:groupId" element={<GroupLayout />}>
         <Route index element={<GroupOverview />} />
-        {['topics', 'meetings', 'materials', 'tasks'].map((name) =>
+        {(['topics', 'meetings', 'materials', 'tasks'] as const).map((name) =>
           <Route key={name} path={name} element={<ResourceList key={name} resource={name} />} />)}
         <Route path="meetings/new" element={<MeetingEditor />} />
         <Route path="meetings/:id" element={<MeetingDetail />} />

@@ -15,4 +15,4 @@ COPY openapi.yaml ./
 USER node
 ENV HOST=0.0.0.0 NODE_ENV=production
 EXPOSE 3010
-CMD ["node", "server/index.mjs"]
+CMD ["node", "server/index.ts"]

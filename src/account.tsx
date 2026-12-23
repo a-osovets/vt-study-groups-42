@@ -1,14 +1,15 @@
+import type { Profile, AdminUser, Reminder, Page } from '../server/models.ts';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSession } from './main.jsx';
-import { QueryStatus } from './ui.jsx';
+import { useSession } from './main.tsx';
+import { QueryStatus } from './ui.tsx';
 
 export function useProfile() {
   const { api, session } = useSession();
   return useQuery({
     queryKey: ['profile', session?.user.id],
-    queryFn: ({ signal }) => api('/auth/me', { signal }),
+    queryFn: ({ signal }) => api<Profile>('/auth/me', { signal }),
     enabled: Boolean(session),
   });
 }
@@ -37,11 +38,11 @@ export function AdminPage() {
   const isAdmin = profile.data?.role === 'admin';
   const users = useQuery({
     queryKey: ['admin-users', offset],
-    queryFn: ({ signal }) => api(`/admin/users?limit=${limit}&offset=${offset}`, { signal }),
+    queryFn: ({ signal }) => api<Page<AdminUser>>(`/admin/users?limit=${limit}&offset=${offset}`, { signal }),
     enabled: isAdmin,
   });
   const change = useMutation({
-    mutationFn: (user) => api('/admin/users/' + user.id, { method: 'PATCH', body: { blocked: !user.blocked } }),
+    mutationFn: (user: AdminUser) => api<AdminUser>('/admin/users/' + user.id, { method: 'PATCH', body: { blocked: !user.blocked } }),
     onSuccess: () => cache.invalidateQueries({ queryKey: ['admin-users'] }),
   });
   return <section className="panel">
@@ -81,7 +82,7 @@ export function ReminderBanner() {
   const reminders = useQuery({
     queryKey: ['reminders', session?.user.id, profile.data?.reminderMinutes],
     enabled: Boolean(profile.data?.reminderMinutes),
-    queryFn: ({ signal }) => api('/reminders', { signal }),
+    queryFn: ({ signal }) => api<Reminder[]>('/reminders', { signal }),
     refetchInterval: 30000,
   });
   if (!profile.data?.reminderMinutes || !reminders.data?.length) return null;
@@ -94,11 +95,11 @@ export function ReminderBanner() {
   </aside>;
 }
 
-function ReminderSettings({ minutes }) {
+function ReminderSettings({ minutes }: { minutes: number }) {
   const { api } = useSession();
   const cache = useQueryClient();
   const change = useMutation({
-    mutationFn: (reminderMinutes) => api('/auth/me', { method: 'PATCH', body: { reminderMinutes } }),
+    mutationFn: (reminderMinutes: number) => api<Profile>('/auth/me', { method: 'PATCH', body: { reminderMinutes } }),
     onSuccess: (user) => {
       cache.setQueryData(['profile', user.id], user);
       cache.invalidateQueries({ queryKey: ['reminders'] });

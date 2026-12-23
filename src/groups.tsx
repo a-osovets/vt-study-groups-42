@@ -1,8 +1,11 @@
+import type { StudyGroup, Meeting, Page } from '../server/models.ts';
 import React, { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSession } from './main.jsx';
-import { formatDate, QueryStatus } from './ui.jsx';
+import { useSession } from './main.tsx';
+import { formatDate, QueryStatus } from './ui.tsx';
+
+type Mode = 'join' | 'create';
 
 export const tabs = [
   ['', 'Обзор'], ['meetings', 'Встречи'], ['tasks', 'Задачи'], ['topics', 'Темы'],
@@ -13,17 +16,17 @@ export function Groups() {
   const { api } = useSession();
   const cache = useQueryClient();
   const navigate = useNavigate();
-  const [mode, setMode] = useState('');
-  const groups = useQuery({ queryKey: ['groups'], queryFn: ({ signal }) => api('/groups', { signal }) });
+  const [mode, setMode] = useState<Mode | ''>('');
+  const groups = useQuery({ queryKey: ['groups'], queryFn: ({ signal }) => api<StudyGroup[]>('/groups', { signal }) });
   const save = useMutation({
-    mutationFn: ({ mode, body }) => api(mode === 'join' ? '/groups/join' : '/groups', { method: 'POST', body }),
+    mutationFn: ({ mode, body }: { mode: Mode; body: Record<string, FormDataEntryValue> }) => api<StudyGroup>(mode === 'join' ? '/groups/join' : '/groups', { method: 'POST', body }),
     onSuccess: (group) => {
       cache.invalidateQueries({ queryKey: ['groups'] });
       cache.invalidateQueries({ queryKey: ["reminders"] });
       navigate('/groups/' + group.id);
     },
   });
-  function changeMode(next) {
+  function changeMode(next: Mode) {
     save.reset();
     setMode(next === mode ? '' : next);
   }
@@ -60,7 +63,7 @@ export function Groups() {
 export function GroupLayout() {
   const { groupId } = useParams();
   const { api } = useSession();
-  const query = useQuery({ queryKey: ['group', groupId], queryFn: ({ signal }) => api('/groups/' + groupId, { signal }) });
+  const query = useQuery({ queryKey: ['group', groupId], queryFn: ({ signal }) => api<StudyGroup>('/groups/' + groupId, { signal }) });
   if (!query.isSuccess) return <><Link to="/groups">← Мои группы</Link><QueryStatus query={query} /></>;
   const group = query.data;
   const root = '/groups/' + group.id;
@@ -78,11 +81,11 @@ export function GroupLayout() {
 }
 
 export function GroupOverview() {
-  const group = useOutletContext();
+  const group = useOutletContext<StudyGroup>();
   const { api } = useSession();
   const meetings = useQuery({
     queryKey: ['resource', 'meetings', group.id, '', 0, 'upcoming'],
-    queryFn: ({ signal }) => api('/meetings?groupId=' + group.id + '&limit=5&upcoming=true', { signal }),
+    queryFn: ({ signal }) => api<Page<Meeting>>('/meetings?groupId=' + group.id + '&limit=5&upcoming=true', { signal }),
   });
   const progress = group.topicCount ? Math.round(group.completedTopics / group.topicCount * 100) : 0;
   return <div className="grid">

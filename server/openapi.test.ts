@@ -4,15 +4,21 @@ import SwaggerParser from '@apidevtools/swagger-parser';
 
 test('OpenAPI 3 описывает 38 операций и разделяет публичные и защищённые маршруты', async () => {
   const definition = await SwaggerParser.validate('openapi.yaml');
-  assert.equal(Object.values(definition.paths).flatMap(path => Object.keys(path)).length, 38);
+  assert.ok(definition.paths);
+  let count = 0;
   for (const [path, methods] of Object.entries(definition.paths)) {
-    for (const operation of Object.values(methods)) {
+    assert.ok(methods);
+    for (const method of ['get', 'post', 'put', 'patch', 'delete'] as const) {
+      const operation = methods[method];
+      if (!operation) continue;
+      count++;
       if (['/health', '/auth/login', '/auth/register', '/auth/signup'].includes(path)) {
         assert.deepEqual(operation.security, []);
       } else {
-        assert.ok(operation.responses['401']);
+        assert.ok(operation.responses?.['401']);
         assert.deepEqual(operation.security ?? definition.security, [{ bearerAuth: [] }]);
       }
     }
   }
+  assert.equal(count, 38);
 });

@@ -1,12 +1,14 @@
-function escapeText(value) {
+import type { Meeting } from './models.ts';
+
+function escapeText(value: string) {
   return value.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([;,])/g, '\\$1');
 }
 
-function timestamp(date) {
+function timestamp(date: string | number | Date) {
   return new Date(date).toISOString().replace(/[-:]|\.\d{3}/g, '');
 }
 
-function fold(line) {
+function fold(line: string) {
   const parts = [];
   let chunk = '';
   for (const char of line) {
@@ -19,7 +21,7 @@ function fold(line) {
   return [...parts, chunk].join('\r\n');
 }
 
-export function calendar(meetings, reminderMinutes = 0) {
+export function calendar(meetings: Meeting[], reminderMinutes = 0) {
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Study Groups//Meeting Plan//RU', 'CALSCALE:GREGORIAN'];
   for (const meeting of meetings) {
     const end = Date.parse(meeting.date) + meeting.durationMin * 60_000;

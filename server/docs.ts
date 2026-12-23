@@ -1,8 +1,9 @@
+import type { Express } from 'express';
 import { getAbsoluteFSPath } from 'swagger-ui-dist';
 import { fileURLToPath } from 'node:url';
 
 const spec = fileURLToPath(new URL('../openapi.yaml', import.meta.url));
-export function documentation(app) {
+export function documentation(app: Express) {
   app.get('/openapi.yaml', (_req, res) => res.type('application/yaml').sendFile(spec));
   for (const asset of ['swagger-ui.css', 'swagger-ui-bundle.js']) {
     app.get('/docs/' + asset, (_req, res) => res.sendFile(asset, { root: getAbsoluteFSPath() }));

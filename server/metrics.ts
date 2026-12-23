@@ -1,6 +1,7 @@
+import type { Express } from 'express';
 import { Counter, Gauge, Histogram, Registry } from 'prom-client';
 
-export function monitor(app) {
+export function monitor(app: Express) {
   const registry = new Registry();
   const registers = [registry];
   const count = new Counter({
